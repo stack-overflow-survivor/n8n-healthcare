@@ -1,147 +1,54 @@
-# n8n Healthcare AI Agents
+# n8n Healthcare Agents
 
-> 3 production-ready n8n workflow agents that automate patient discharge management, insurance prior authorization, and clinical trial recruitment.
+Three n8n GPT 4o agents automating patient discharge prior authorization and clinical trial recruitment.
 
-![status](https://img.shields.io/badge/status-production--ready-brightgreen)
-![license](https://img.shields.io/badge/license-MIT-blue)
-![built with](https://img.shields.io/badge/built%20with-n8n%20%2B%20GPT--4o-orange)
+**Status:** Workflow summaries | **Stack:** n8n, GPT 4o, Gmail
 
----
+[Core Capabilities](#core-capabilities) · [Agents](#agents) · [Setup](#setup) · [Project Structure](#project-structure)
 
-## ✨ Agents
+## Core Capabilities
 
-### HC-1: Patient Discharge & Care Continuity
-**Trigger:** Webhook POST → EHR fires on discharge
+* **Discharge routing**: Scores each discharge event for readmission risk and routes alerts by risk level.
+* **Prior authorization**: Checks clinical notes against payer criteria and submits complete requests to the payer.
+* **Trial screening**: Screens active patients against trial criteria each day and sends outreach to eligible candidates.
+* **Recorded workflow links**: Each summary file records the trigger, node list, required credentials, and the n8n workflow link.
 
-> **Problem:** Hospitals like Mayo Clinic and Kaiser Permanente manually triage thousands of discharged patients daily, missing high-risk cases until readmission occurs.
-> **Built:** A real-time webhook agent that scores every discharge using GPT-4o and routes alerts to physicians, patients, and care teams automatically.
-> **Solved:** Reduces 30-day readmission rates by ensuring high-risk patients receive a physician call within hours, not days.
+## Agents
 
-```
-EHR Discharge Event
-      ↓
-Normalize Payload
-      ↓
-GPT-4o Risk Assessment
-      ↓
-    Router
-   /  |  \
-High  Med  Low
- ↓         ↓
-Alert     Log
-Physician  Care Plan
-+ Slack
-```
+### HC 1 patient discharge and care continuity
 
-✅ Risk-stratifies every discharge in real-time
-✅ Alerts physician + Slack for high-risk patients
-✅ Sends follow-up email to medium-risk patients
+A webhook receives the discharge event from the EHR. GPT 4o assesses readmission risk, then the router alerts the physician and care team for high risk patients, emails follow up reminders to medium risk patients, and logs a routine care plan for the rest.
 
-**Use Cases:**
-- **Kaiser Permanente** — automate post-discharge follow-up for cardiac patients
-- **HCA Healthcare** — flag CHF and COPD patients for same-day nurse callback
-- **Telehealth platforms (Teladoc)** — trigger virtual follow-up scheduling on discharge
+### HC 2 insurance prior authorization
 
-**n8n:** https://aravind5.app.n8n.cloud/workflow/sTOHb8MdKbJ1w8tS
+A webhook receives the authorization request. The flow normalizes the payload, checks eligibility, and asks GPT 4o to assess medical necessity against payer criteria. Requests that meet the criteria are submitted to the payer. Requests with gaps return a missing documentation list to the provider.
 
----
+### HC 3 clinical trial recruitment and screening
 
-### HC-2: Insurance Prior Authorization Automation
-**Trigger:** Webhook POST → from EHR/provider portal
+A daily schedule fetches active patients and batches them for screening. GPT 4o checks each patient against trial inclusion and exclusion criteria. Eligible candidates receive outreach email and a CRM entry. Ineligible results are logged.
 
-> **Problem:** Providers at hospitals like Cleveland Clinic spend 2+ hours per day submitting prior auth requests manually, delaying patient procedures by days.
-> **Built:** A webhook agent that evaluates clinical notes against payer criteria using GPT-4o and auto-submits approvals to the insurance API.
-> **Solved:** Cuts prior auth turnaround from 2–3 days to under 30 seconds for eligible requests.
+## Setup
 
-```
-Auth Request Webhook
-      ↓
-Normalize + Check Eligibility
-      ↓
-GPT-4o Medical Necessity Assessment
-      ↓
-  Criteria Met?
-   Yes      No
-    ↓        ↓
-Submit    Notify Provider
-to Payer  (missing docs)
+The JSON files in this repo are workflow summaries. They list triggers, nodes, and required credentials, but they are not importable n8n exports, so each flow must be rebuilt in n8n from the node list.
+
+* **Accounts**: An n8n instance, an OpenAI key for GPT 4o, and Gmail OAuth2 credentials. HC 1 also uses Slack.
+* **Service access**: Care system access for HC 1, payer access for HC 2, and EHR plus trial CRM access for HC 3.
+* **Placeholders**: Point each webhook and service node at your own endpoints before accepting live patient events.
+
+## Project Structure
+
+```text
+HC-1_patient-discharge-care-continuity.json    Discharge summary
+HC-2_insurance-prior-authorization.json        Prior authorization summary
+HC-3_clinical-trial-recruitment.json           Trial screening summary
+README.md                                      This file
 ```
 
-✅ Evaluates clinical notes against payer guidelines
-✅ Auto-submits when criteria are met
-✅ Returns missing documentation checklist to provider
+## Limits And Next Steps
 
-**Use Cases:**
-- **UnitedHealth Group** — auto-process high-volume ortho and imaging prior auths
-- **Aetna / CVS Health** — reduce manual review queue for routine outpatient procedures
-- **Epic-integrated clinics** — trigger from Epic SmartForms directly into payer APIs
+* **Summaries only**: No node parameters, prompts, or connections ship in this repo, and no clinical outcome results are recorded here.
+* **Next step**: Commit full n8n exports with placeholder credentials and test each flow on synthetic patient records first.
 
-**n8n:** https://aravind5.app.n8n.cloud/workflow/PcioiEXandyi4DhB
+Built by Aravind Kumar. More systems at github.com/stack-overflow-survivor
 
----
-
-### HC-3: Clinical Trial Recruitment & Screening
-**Trigger:** Schedule → runs daily at 8:00 AM
-
-> **Problem:** Research teams at Pfizer and Moderna manually screen patient charts to find trial candidates, a process that takes weeks and misses eligible patients.
-> **Built:** A daily batch agent that screens the entire active patient population against trial inclusion/exclusion criteria using GPT-4o.
-> **Solved:** Compresses weeks of manual chart review into a nightly run, surfacing eligible candidates with personalized outreach the next morning.
-
-```
-Daily Scheduler
-      ↓
-Fetch Active Patients (EHR)
-      ↓
-Split + Batch
-      ↓
-GPT-4o Eligibility Screening
-      ↓
-  Eligible?
-  Yes    No
-   ↓      ↓
-Send    Log to
-Outreach  CRM
-Email
-```
-
-✅ Screens full patient population daily
-✅ Sends personalized outreach to eligible patients
-✅ Logs all results (eligible + ineligible) to trial CRM
-
-**Use Cases:**
-- **Pfizer** — automate Phase III diabetes trial recruitment across partner clinics
-- **Medidata / Veeva** — integrate screening output directly into CTMS platforms
-- **Academic Medical Centers (Johns Hopkins)** — run nightly screens across multiple concurrent trials
-
-**n8n:** https://aravind5.app.n8n.cloud/workflow/jnaNp7WZAlQw6v8o
-
----
-
-## 🚀 Quick Start
-
-### Prerequisites
-- n8n cloud account
-- OpenAI API key (GPT-4o)
-- Gmail OAuth2 credentials
-- Slack OAuth2 credentials (HC-1 only)
-
-### Deploy
-1. Import the JSON file into your n8n instance
-2. Replace `<__PLACEHOLDER_VALUE__...>` URLs with your actual API endpoints
-3. Configure credentials per the table below
-4. Activate the workflow
-
-| Agent | Credentials |
-|-------|-------------|
-| HC-1  | OpenAI · Gmail · Slack · Care API |
-| HC-2  | OpenAI · Gmail · Payer API |
-| HC-3  | OpenAI · Gmail · EHR API · Trial CRM API |
-
----
-
-## 🧑‍💻 Author
-**Aravind Kumar** · GitHub: [@data-geek-astronomy](https://github.com/data-geek-astronomy)
-Portfolio: Building AI agents for enterprise automation
-
-## 📄 License
-MIT
+Part of a public AI engineering portfolio covering serving, agents, retrieval, and evaluation.
